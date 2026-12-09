@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import heroImage from './assets/edulearn/01_hero_student_books.jpg'
 import figmaCourseImage from './assets/edulearn/04_course_figma.jpg'
 import './assets/edulearn/output.css'
+import { getArticles, getStrapiMediaUrl } from './api'
 
 const steps = [
   {
@@ -33,12 +35,6 @@ const steps = [
   },
 ]
 
-const courses = [
-  { category: 'UI/UX Course', title: 'Figma training from beginner to pro' },
-  { category: 'Design Course', title: 'Create polished interfaces with Figma' },
-  { category: 'Online Course', title: 'Build your next digital product' },
-]
-
 const testimonials = [
   { name: 'Alex Goncharav', location: 'Los Angeles, CA' },
   { name: 'Andrew Smith', location: 'Fort Mill, SC' },
@@ -62,6 +58,29 @@ function ActionButton({ children, className = '' }) {
 }
 
 function App() {
+  const [articles, setArticles] = useState([])
+  const [articlesLoading, setArticlesLoading] = useState(true)
+  const [articlesError, setArticlesError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    getArticles(controller.signal)
+      .then(setArticles)
+      .catch((error) => {
+        if (error.name !== 'AbortError') {
+          setArticlesError(error.message)
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setArticlesLoading(false)
+        }
+      })
+
+    return () => controller.abort()
+  }, [])
+
   return (
     <>
       <header
@@ -185,31 +204,46 @@ function App() {
         <section className="px-[9%] py-[60px]" id="courses">
           <div className="flex justify-between items-center mb-[30px] max-[768px]:flex-col max-[768px]:items-start max-[768px]:gap-5">
             <div>
-              <h2 className="text-[28px] mb-[10px] font-bold">Our latest courses</h2>
+              <h2 className="text-[28px] mb-[10px] font-bold">Latest learning content</h2>
               <p className="text-[#777] text-[13px]">
-                Choose from 500+ online video courses, with new additions every month.
+                Explore the latest learning content published on EduLearn.
               </p>
             </div>
             <ActionButton>View More</ActionButton>
           </div>
 
-          <div className="grid grid-cols-3 gap-5 max-[768px]:grid-cols-1">
-            {courses.map((course) => (
-              <article
-                className="rounded-[20px] shadow-[0_3px_15px_#eee] overflow-hidden pb-5"
-                key={course.title}
-              >
-                <img
-                  alt={course.title}
-                  className="w-full h-[180px] object-cover"
-                  src={figmaCourseImage}
-                />
-                <p className="text-xs text-[#888] m-3">{course.category}</p>
-                <h3 className="text-[15px] font-bold m-3">{course.title}</h3>
-                <small className="text-[#888] mx-3">9h 20min · 5 hours</small>
-              </article>
-            ))}
-          </div>
+          {articlesLoading && (
+            <p className="text-[#777]" role="status">Loading latest content…</p>
+          )}
+          {articlesError && (
+            <p className="text-[#b42318]" role="alert">
+              Could not load content from Strapi: {articlesError}. Check the backend URL and public article permissions.
+            </p>
+          )}
+          {!articlesLoading && !articlesError && articles.length === 0 && (
+            <p className="text-[#777]">No published content is available yet.</p>
+          )}
+          {!articlesLoading && !articlesError && articles.length > 0 && (
+            <div className="grid grid-cols-3 gap-5 max-[768px]:grid-cols-1">
+              {articles.map((article) => (
+                <article
+                  className="rounded-[20px] shadow-[0_3px_15px_#eee] overflow-hidden pb-5"
+                  key={article.documentId || article.id}
+                >
+                  <img
+                    alt={article.cover?.alternativeText || article.title}
+                    className="w-full h-[180px] object-cover"
+                    src={getStrapiMediaUrl(article.cover?.url) || figmaCourseImage}
+                  />
+                  <p className="text-xs text-[#888] m-3">{article.category?.name || 'Learning'}</p>
+                  <h3 className="text-[15px] font-bold m-3">{article.title}</h3>
+                  {article.description && (
+                    <p className="text-xs text-[#777] mx-3">{article.description}</p>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="px-[9%] py-[60px]">
